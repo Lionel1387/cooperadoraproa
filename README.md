@@ -41,10 +41,10 @@ El esquema ya está aplicado en el proyecto `uokkwvrqbjhjxfbgdnmx`. Antes de pro
    $rateLimitSecret = node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
 
-4. Configurá `ALLOWED_ORIGIN` con el origen exacto de Live Server (por ejemplo, `http://127.0.0.1:5500`) y guardá el secreto:
+4. Configurá `ALLOWED_ORIGINS` como una lista separada por comas con los orígenes permitidos. Usá el dominio de Vercel y, para probar localmente, el origen exacto de Live Server:
 
    ```powershell
-   npx supabase@latest secrets set "ALLOWED_ORIGIN=http://127.0.0.1:5500" "RATE_LIMIT_HASH_SECRET=$rateLimitSecret" --project-ref uokkwvrqbjhjxfbgdnmx
+   npx supabase@latest secrets set "ALLOWED_ORIGINS=https://cooperadoraproa.vercel.app,http://127.0.0.1:5500" "RATE_LIMIT_HASH_SECRET=$rateLimitSecret" --project-ref uokkwvrqbjhjxfbgdnmx
    ```
 
 5. Desplegá `family-lookup` desde la carpeta del proyecto:
@@ -65,7 +65,7 @@ npx supabase@latest db push --remote --project-ref uokkwvrqbjhjxfbgdnmx
 
 Dar de baja a un alumno lo oculta del padrón activo y conserva pagos y código familiar. Desde **Ver bajas** se puede reactivar o eliminar definitivamente; la eliminación borra también sus pagos y su código familiar y no se puede deshacer.
 
-`ALLOWED_ORIGIN` debe coincidir exactamente con el origen que muestra el navegador. Para producción, actualizalo en Supabase al dominio HTTPS final de Vercel. `RATE_LIMIT_HASH_SECRET` y la clave `service_role` pertenecen solo a los secretos de Supabase Edge Functions; no los agregues a Vercel ni a GitHub.
+Cada entrada de `ALLOWED_ORIGINS` debe coincidir exactamente con el origen que muestra el navegador, sin rutas ni barras finales. Quitá el origen local de la lista al terminar las pruebas. `RATE_LIMIT_HASH_SECRET` y la clave `service_role` pertenecen solo a los secretos de Supabase Edge Functions; no los agregues a Vercel ni a GitHub.
 
 ## Seguridad
 
@@ -81,5 +81,5 @@ Antes de publicar:
 
 - Deshabilitá el registro público de usuarios en Supabase Auth; creá cuentas administrativas manualmente.
 - Activá MFA y una política de contraseñas fuertes para las cuentas con rol `admin`.
-- Actualizá `ALLOWED_ORIGIN` al dominio HTTPS definitivo de la web.
+- Configurá `ALLOWED_ORIGINS` con el dominio HTTPS definitivo de la web; dejá el origen local solo mientras lo uses para pruebas.
 - Configurá también en el hosting cabeceras de seguridad como HSTS y protección contra framing; la política CSP del HTML no sustituye esas cabeceras HTTP.
