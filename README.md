@@ -63,7 +63,7 @@ Para aplicar cambios de esquema pendientes en Supabase antes de usar la web actu
 npx supabase@latest db push --remote --project-ref uokkwvrqbjhjxfbgdnmx
 ```
 
-Dar de baja a un alumno lo oculta del padrón activo y conserva pagos y código familiar. Se puede consultar desde **Ver bajas** y reactivar.
+Dar de baja a un alumno lo oculta del padrón activo y conserva pagos y código familiar. Desde **Ver bajas** se puede reactivar o eliminar definitivamente; la eliminación borra también sus pagos y su código familiar y no se puede deshacer.
 
 `ALLOWED_ORIGIN` debe coincidir exactamente con el origen que muestra el navegador. Para producción, actualizalo en Supabase al dominio HTTPS final de Vercel. `RATE_LIMIT_HASH_SECRET` y la clave `service_role` pertenecen solo a los secretos de Supabase Edge Functions; no los agregues a Vercel ni a GitHub.
 

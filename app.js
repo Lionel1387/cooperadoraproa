@@ -28,6 +28,11 @@ let adminUser = null;
 let adminData = { students: [], payments: [], fee: null };
 let activeStudentId = null;
 let toastTimer;
+let routeGeneration = 0;
+
+function isCurrentAdminRoute(generation = routeGeneration) {
+  return generation === routeGeneration && location.hash === ADMIN_ROUTE;
+}
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({
@@ -117,6 +122,7 @@ function replaceAdminUrl(params) {
 }
 
 function renderSetupError(message) {
+  if (location.hash !== ADMIN_ROUTE) return;
   app.innerHTML = `<section class="page-shell admin-main"><p class="prototype-warning">${escapeHtml(message)}</p></section>`;
 }
 
@@ -242,11 +248,13 @@ function renderFamilyResult(data, result) {
 }
 
 function renderAdminLoading(message = "Verificando el acceso…") {
+  if (location.hash !== ADMIN_ROUTE) return;
   setNavigation(true);
   app.innerHTML = `<section class="page-shell admin-main"><p class="result-empty">${escapeHtml(message)}</p></section>`;
 }
 
 function renderAdminLogin(message = "") {
+  if (location.hash !== ADMIN_ROUTE) return;
   setNavigation(true);
   app.innerHTML = `
     <section class="page-shell admin-main">
@@ -268,6 +276,7 @@ function renderAdminLogin(message = "") {
 
 async function loginAdmin(event) {
   event.preventDefault();
+  const generation = routeGeneration;
   if (!db) return renderAdminLogin("La conexión con Supabase no está configurada.");
   const form = event.currentTarget;
   const button = form.querySelector("button[type=submit]");
@@ -277,17 +286,19 @@ async function loginAdmin(event) {
   button.textContent = "Ingresando…";
   try {
     const { data, error } = await db.auth.signInWithPassword({ email, password });
+    if (!isCurrentAdminRoute(generation)) return;
     if (error) {
       renderAdminLogin("No se pudo iniciar sesión. Revisá los datos o contactá al administrador.");
       return;
     }
     const authorized = await authorizeAdmin(data.user);
+    if (!isCurrentAdminRoute(generation)) return;
     if (!authorized) {
       await db.auth.signOut();
       return renderAdminLogin("Esta cuenta no tiene permisos de administración.");
     }
     adminUser = data.user;
-    await refreshAdmin();
+    await refreshAdmin(generation);
   } catch (error) {
     console.error("Falló el inicio de sesión administrativo.", error);
     renderAdminLogin("No se pudo conectar con el servicio de acceso.");
@@ -313,27 +324,33 @@ async function authorizeAdmin(user) {
 }
 
 async function initializeAdmin() {
+  const generation = routeGeneration;
   setNavigation(true);
   if (!db) return renderAdminLogin("La conexión con Supabase no está configurada.");
   renderAdminLoading();
   try {
     const { data, error } = await db.auth.getSession();
+    if (!isCurrentAdminRoute(generation)) return;
     if (error) throw error;
     if (!data.session) return renderAdminLogin();
     const authorized = await authorizeAdmin(data.session.user);
+    if (!isCurrentAdminRoute(generation)) return;
     if (!authorized) {
       await db.auth.signOut();
       return renderAdminLogin("Esta cuenta no tiene permisos de administración.");
     }
     adminUser = data.session.user;
-    await refreshAdmin();
+    await refreshAdmin(generation);
   } catch (error) {
     console.error("No se pudo validar la sesión administrativa.", error);
-    renderAdminLogin("No se pudo verificar la sesión. Intentá ingresar nuevamente.");
+    if (isCurrentAdminRoute(generation)) {
+      renderAdminLogin("No se pudo verificar la sesión. Intentá ingresar nuevamente.");
+    }
   }
 }
 
-async function refreshAdmin() {
+async function refreshAdmin(generation = routeGeneration) {
+  if (!isCurrentAdminRoute(generation)) return;
   renderAdminLoading("Cargando alumnos y cuotas…");
   try {
     const [studentsResponse, feeResponse] = await Promise.all([
@@ -346,6 +363,7 @@ async function refreshAdmin() {
         .eq("cycle", cycle)
         .maybeSingle()
     ]);
+    if (!isCurrentAdminRoute(generation)) return;
     if (studentsResponse.error) throw studentsResponse.error;
     if (feeResponse.error) throw feeResponse.error;
 
@@ -356,6 +374,7 @@ async function refreshAdmin() {
         .from("payments")
         .select("id, student_id, month, amount_ars, paid_at")
         .in("student_id", students.map((student) => student.id));
+      if (!isCurrentAdminRoute(generation)) return;
       if (error) throw error;
       payments = data ?? [];
     }
@@ -368,7 +387,9 @@ async function refreshAdmin() {
     renderAdminDashboard();
   } catch (error) {
     console.error("No se pudieron cargar los datos administrativos.", error);
-    renderSetupError("No se pudieron cargar los datos. Revisá las tablas y políticas RLS de Supabase.");
+    if (isCurrentAdminRoute(generation)) {
+      renderSetupError("No se pudieron cargar los datos. Revisá las tablas y políticas RLS de Supabase.");
+    }
   }
 }
 
@@ -381,11 +402,14 @@ function renderAdminDashboard() {
   const activeStudents = adminData.students.filter((student) => student.is_active);
   const inactiveStudents = adminData.students.filter((student) => !student.is_active);
   const rosterStudents = showingInactive ? inactiveStudents : activeStudents;
+  const paymentCounts = new Map();
+  for (const payment of adminData.payments) {
+    paymentCounts.set(payment.student_id, (paymentCounts.get(payment.student_id) ?? 0) + 1);
+  }
   const filteredStudents = rosterStudents.filter((student) =>
     `${student.full_name} ${student.dni} ${student.course}`.toLocaleLowerCase("es").includes(needle)
   );
-  const activeStudentIds = new Set(activeStudents.map((student) => student.id));
-  const paidTotal = adminData.payments.filter((payment) => activeStudentIds.has(payment.student_id)).length;
+  const paidTotal = activeStudents.reduce((total, student) => total + (paymentCounts.get(student.id) ?? 0), 0);
   const expectedTotal = activeStudents.length * MONTHS.length;
 
   app.innerHTML = `
@@ -419,7 +443,7 @@ function renderAdminDashboard() {
         <table class="roster">
           <thead><tr><th>Alumno</th><th>DNI</th><th>Año</th><th>Cuotas del ciclo</th><th></th></tr></thead>
           <tbody>${filteredStudents.map((student) => {
-            const count = adminData.payments.filter((payment) => payment.student_id === student.id).length;
+            const count = paymentCounts.get(student.id) ?? 0;
             return `<tr>
               <td><span class="roster-name">${escapeHtml(student.full_name)}</span><span class="roster-sub">${student.is_active ? (count === 10 ? "Al día" : `${10 - count} cuotas pendientes`) : "Dado de baja"}</span></td>
               <td>${escapeHtml(student.dni)}</td>
@@ -427,7 +451,7 @@ function renderAdminDashboard() {
               <td><span class="progress-line"><span class="progress-fill progress-${Math.min(count, 10)}"></span></span><span class="progress-copy">${count} / 10</span></td>
               <td><div class="row-actions"><button class="text-button" type="button" data-code="${escapeHtml(student.id)}">Código</button><button class="text-button" type="button" data-manage="${escapeHtml(student.id)}">Cuotas</button><button class="text-button" type="button" data-edit="${escapeHtml(student.id)}">Editar</button>${student.is_active
                 ? `<button class="text-button" type="button" data-deactivate="${escapeHtml(student.id)}">Dar de baja</button>`
-                : `<button class="text-button" type="button" data-reactivate="${escapeHtml(student.id)}">Reactivar</button>`}</div></td>
+                : `<button class="text-button" type="button" data-reactivate="${escapeHtml(student.id)}">Reactivar</button><button class="text-button" type="button" data-delete-student="${escapeHtml(student.id)}">Eliminar definitivamente</button>`}</div></td>
             </tr>`;
           }).join("")}</tbody>
         </table>
@@ -485,6 +509,12 @@ function renderAdminDashboard() {
       showToast("Ocurrió un error al reactivar al alumno.");
     });
   }));
+  app.querySelectorAll("[data-delete-student]").forEach((button) => button.addEventListener("click", () => {
+    deleteInactiveStudent(button.dataset.deleteStudent).catch((error) => {
+      console.error("No se pudo eliminar definitivamente al alumno.", error);
+      showToast("Ocurrió un error al eliminar al alumno.");
+    });
+  }));
   app.querySelectorAll("[data-code]").forEach((button) => button.addEventListener("click", () => {
     generateFamilyCode(button.dataset.code).catch((error) => {
       console.error("No se pudo generar el código familiar.", error);
@@ -508,6 +538,31 @@ async function setStudentActive(studentId, isActive) {
     return showToast(`No se pudo ${action} al alumno.`);
   }
   showToast(isActive ? "Alumno reactivado." : "Alumno dado de baja. Se conservaron sus datos.");
+  await refreshAdmin();
+}
+
+async function deleteInactiveStudent(studentId) {
+  const student = adminData.students.find((item) => item.id === studentId && !item.is_active);
+  if (!student || !adminUser) return;
+  const confirmation = window.confirm(
+    `¿Eliminar definitivamente a ${student.full_name}? Se borrarán también sus pagos y su código familiar. Esta acción no se puede deshacer.`
+  );
+  if (!confirmation) return;
+
+  const { data, error } = await db
+    .from("students")
+    .delete()
+    .eq("id", studentId)
+    .eq("is_active", false)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    console.error("No se pudo eliminar definitivamente al alumno.", error);
+    return showToast("No se pudo eliminar al alumno. Revisá los permisos.");
+  }
+  if (!data) return showToast("No se eliminó: el alumno ya no está dado de baja o no existe.");
+
+  showToast("Alumno, pagos y código familiar eliminados definitivamente.");
   await refreshAdmin();
 }
 
@@ -674,6 +729,11 @@ codeDialog.addEventListener("close", () => {
   document.querySelector("#generated-code").value = "";
 });
 
-const isAdmin = location.hash === ADMIN_ROUTE;
-if (isAdmin) initializeAdmin();
-else renderFamily();
+function handleRouteChange() {
+  routeGeneration += 1;
+  if (location.hash === ADMIN_ROUTE) initializeAdmin();
+  else renderFamily();
+}
+
+window.addEventListener("hashchange", handleRouteChange);
+handleRouteChange();

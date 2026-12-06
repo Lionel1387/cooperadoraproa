@@ -298,6 +298,7 @@ input::placeholder { color: #92909b; }
 .row-actions { display: flex; justify-content: end; gap: 4px; }
 .text-button { padding: 5px 6px; border: 0; background: transparent; color: var(--violet); cursor: pointer; font-size: 10px; font-weight: 700; }
 .text-button:hover { text-decoration: underline; }
+.text-button[data-delete-student] { color: #b23c3c; }
 .no-results, .empty-roster { padding: 25px 0 !important; color: var(--muted); font-size: 12px; }
 
 .dialog {
