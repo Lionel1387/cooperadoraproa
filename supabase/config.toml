@@ -1,0 +1,4 @@
+project_id = "cooperadoraproa"
+
+[functions.family-lookup]
+verify_jwt = false

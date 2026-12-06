@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#17172d">
+    <meta name="description" content="Consulta de cuotas de la Cooperadora PROA Rebeca Guber.">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; frame-src 'none'; object-src 'none'; script-src 'self' 'sha256-vvt4KWwuNr51XfE5m+hzeNEGhiOfZzG97ccfqGsPwvE=' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co">
+    <title>PROA Rebeca Guber — Cooperadora</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="config.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="PROA Rebeca Guber, inicio">
+        <span class="brand-mark" aria-hidden="true">RG</span>
+        <span class="brand-name"><strong>PROA</strong><small>Rebeca Guber</small></span>
+      </a>
+      <nav class="main-nav" aria-label="Navegación principal">
+        <a id="family-link" href="./">Consulta de cuotas <span aria-hidden="true">↘</span></a>
+      </nav>
+    </header>
+
+    <main id="app"></main>
+
+    <footer class="site-footer">
+      <span>COOPERADORA · PROA REBECA GUBER</span>
+      <span>Una comunidad que aprende haciendo.</span>
+    </footer>
+
+    <dialog id="student-dialog" class="dialog">
+      <form id="student-form" class="dialog-content">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">PADRÓN ESCOLAR</p>
+            <h2 id="student-dialog-title">Agregar alumno</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="Cerrar">×</button>
+        </div>
+        <input id="student-id" type="hidden">
+        <label>Nombre y apellido<input id="student-name" name="name" required autocomplete="name" placeholder="Ej. Martina López"></label>
+        <div class="form-pair">
+          <label>DNI del alumno<input id="student-dni" name="dni" required inputmode="numeric" pattern="[0-9. ]{7,12}" placeholder="Sin puntos ni espacios"></label>
+          <label>Año
+            <select id="student-course" name="course" required>
+              <option value="" disabled selected>Seleccioná el año</option>
+              <option value="1° año">1° año</option>
+              <option value="2° año">2° año</option>
+              <option value="3° año">3° año</option>
+              <option value="4° año">4° año</option>
+              <option value="5° año">5° año</option>
+              <option value="6° año">6° año</option>
+            </select>
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-quiet" type="button" data-close-dialog>Cancelar</button>
+          <button class="button button-primary" type="submit">Guardar alumno <span aria-hidden="true">→</span></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="payments-dialog" class="dialog dialog-wide">
+      <div class="dialog-content">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">ESTADO DE CUOTAS</p>
+            <h2 id="payments-dialog-title">Alumno</h2>
+            <p id="payments-dialog-subtitle" class="muted"></p>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="Cerrar">×</button>
+        </div>
+        <div id="payments-list" class="payments-list"></div>
+        <div class="dialog-actions">
+          <button class="button button-quiet" type="button" data-close-dialog>Cerrar</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="code-dialog" class="dialog">
+      <div class="dialog-content">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">ACCESO FAMILIAR</p>
+            <h2>Código generado</h2>
+          </div>
+          <button class="icon-button" type="button" data-close-dialog aria-label="Cerrar">×</button>
+        </div>
+        <p>Compartilo directamente con la familia. No se volverá a mostrar; si se pierde, generá uno nuevo.</p>
+        <label for="generated-code">Código privado</label>
+        <div class="generated-code-row">
+          <input id="generated-code" readonly>
+          <button class="button button-quiet button-small" id="copy-code" type="button">Copiar</button>
+        </div>
+        <div class="dialog-actions">
+          <button class="button button-primary" type="button" data-close-dialog>Listo</button>
+        </div>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
